@@ -1,0 +1,571 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Terminal, MessageSquare, Zap, X, Heart, Shield, Skull, ArrowRight, Play, RefreshCw, Move, Box, Code } from 'lucide-react';
+
+/**
+ * "אני לא משחקת 2.0" - גרסה משודרגת
+ * עלילה מורחבת, הומור משופר, ופחות חזרתיות.
+ */
+
+// --- נתונים וסצנות ---
+
+const SCENES = [
+  {
+    id: 'intro',
+    bg: 'bg-slate-900',
+    characterState: 'sleeping',
+    events: [
+      {
+        type: 'system',
+        text: 'מאתחל מנוע משחק... טוען קלישאות... מכין נבואה עתיקה...',
+        glitch: true
+      },
+      {
+        type: 'narrator',
+        text: 'השנה היא 20X6. האופל עולה מן המעמקים. רק גיבורה אחת, עם שיער ורוד בלתי סביר, יכולה לעצור את...'
+      },
+      {
+        type: 'heroine',
+        text: 'אפשר להנמיך? אני באמצע בינג\' של סדרה.',
+        expression: 'annoyed'
+      },
+      {
+        type: 'narrator',
+        text: '...לעצור את החורבן!! קומי, אבירת האור! הגורל קורא לך!'
+      },
+      {
+        type: 'heroine',
+        text: 'הגורל יכול להשאיר הודעה. יש לי פיג\'מה ואין לי כוונה להחליף אותה לשריון ביקיני.',
+        expression: 'sleeping'
+      },
+      {
+        type: 'choice',
+        options: [
+          { text: 'לזמן "מדריך זקן וחכם" שיטיף לה מוסר', effect: 'summon_sage', next: 'path_sage' },
+          { text: 'להפעיל "שלב טוטוריאל" מעצבן בכוח', effect: 'force_tutorial', next: 'path_tutorial' },
+          { text: 'לפתות אותה עם "Loot Box" (תיבת אוצר)', effect: 'loot', next: 'path_loot' }
+        ]
+      }
+    ]
+  },
+  // --- נתיב הטוטוריאל ---
+  {
+    id: 'path_tutorial',
+    bg: 'bg-blue-900',
+    characterState: 'standing',
+    events: [
+      {
+        type: 'system',
+        text: 'TUTORIAL STARTED: לחץ על רווח כדי לקפוץ!',
+        glitch: true
+      },
+      {
+        type: 'heroine',
+        text: 'אני לא קופצת. יש לי ברכיים רגישות.',
+        expression: 'skeptical'
+      },
+      {
+        type: 'system',
+        text: 'משימה נכשלה. נסה שוב: לחץ על רווח כדי לקפוץ!!!',
+        glitch: true
+      },
+      {
+        type: 'heroine',
+        text: 'תקשיב לי טוב, חתיכת טקסט מרחף. אני אעמוד פה ואבהה בך עד שייגמר לך הזיכרון RAM.',
+        expression: 'annoyed'
+      },
+      {
+        type: 'choice',
+        options: [
+          { text: 'לוותר על הקפיצה ולעבור ישר לאקשן', effect: 'skip', next: 'midgame_forest' },
+          { text: 'לשגר אותה לאוויר (שתקפוץ בכוח)', effect: 'shake', next: 'midgame_glitch' }
+        ]
+      }
+    ]
+  },
+  // --- נתיב החכם הזקן ---
+  {
+    id: 'path_sage',
+    bg: 'bg-amber-900',
+    characterState: 'standing',
+    events: [
+      {
+        type: 'narrator',
+        text: 'לפתע, מופיע רוחו של המאסטר הגדול "אלדריוס"!'
+      },
+      {
+        type: 'heroine',
+        text: 'למה הוא חצי שקוף? זה באג גרפי או שהוא אמור להיות רוח רפאים?',
+        expression: 'skeptical'
+      },
+      {
+        type: 'narrator',
+        text: 'אלדריוס: "נועה! העולם בסכנה! עליך למצוא את הקריסטל הכחול!"'
+      },
+      {
+        type: 'heroine',
+        text: 'תמיד זה קריסטל. למה אף פעם לא צריך למצוא, נגיד, החזר מס? או חניה בתל אביב?',
+        expression: 'smug'
+      },
+      {
+        type: 'choice',
+        options: [
+          { text: 'לשנות את הקווסט ל"חיפוש חניה"', effect: 'hack_text', next: 'midgame_parking' },
+          { text: 'להתעקש על הקריסטל (הוא קסום!)', effect: 'magic', next: 'midgame_forest' }
+        ]
+      }
+    ]
+  },
+   // --- נתיב ה-Loot Box ---
+   {
+    id: 'path_loot',
+    bg: 'bg-yellow-800',
+    characterState: 'happy',
+    events: [
+      {
+        type: 'system',
+        text: 'קיבלת תיבת אוצר נדירה! ★★★',
+      },
+      {
+        type: 'heroine',
+        text: 'או! מתנות! אני מקווה שזה גיפט קארד.',
+        expression: 'happy'
+      },
+      {
+        type: 'narrator',
+        text: 'פתחת את התיבה וקיבלת: "חרב חלודה רמה 1" ו-"שיקוי מאנא פג תוקף".'
+      },
+      {
+        type: 'heroine',
+        text: '...אתה צוחק עליי. החרב הזאת תגרום לי לטטנוס, לא לנזק לאויבים.',
+        expression: 'annoyed'
+      },
+      {
+        type: 'choice',
+        options: [
+          { text: 'לשדרג לה את החרב ל"חרב לייזר"', effect: 'upgrade', next: 'midgame_forest_op' },
+          { text: 'להגיד לה שזה "וינטג\'" ושזה באופנה', effect: 'lie', next: 'midgame_forest' }
+        ]
+      }
+    ]
+  }
+];
+
+const ENDINGS = {
+  rebel: {
+    title: "הסוף האנרכיסטי",
+    desc: "נועה מחקה את התיקייה של המשחק. עכשיו היא חיה בתוך ה-Recycle Bin שלך.",
+    color: "text-red-500"
+  },
+  hero: {
+    title: "הגיבורה בעל כורחה",
+    desc: "היא הצילה את העולם, אבל הגישה נגדך תביעה ייצוגית על תנאי העסקה.",
+    color: "text-yellow-500"
+  },
+  dev: {
+    title: "סוף המפתח",
+    desc: "שיניתם את הקוד ביחד והפכתם את המשחק לסימולטור של בית קפה לחתולים.",
+    color: "text-pink-500"
+  },
+  parking: {
+    title: "סוף עירוני",
+    desc: "מצאתם חניה כחול-לבן במרכז העיר. זה הישג הרבה יותר גדול מלהרוג דרקון.",
+    color: "text-blue-400"
+  }
+};
+
+// --- רכיבים ---
+
+const Character = ({ state, emotion, speak }) => {
+  const getEyes = () => {
+    switch (emotion) {
+      case 'sleeping': return <path d="M30 45 Q40 50 50 45 M70 45 Q80 50 90 45" stroke="black" strokeWidth="3" fill="none" />;
+      case 'annoyed': return <path d="M30 40 L50 45 M90 40 L70 45" stroke="black" strokeWidth="4" />;
+      case 'skeptical': return <g><path d="M30 40 L50 40" stroke="black" strokeWidth="3" /><circle cx="80" cy="40" r="3" fill="black"/></g>;
+      case 'happy': return <path d="M30 45 Q40 35 50 45 M70 45 Q80 35 90 45" stroke="black" strokeWidth="3" fill="none" />;
+      case 'shocked': return <g><circle cx="40" cy="40" r="6" fill="black" /><circle cx="80" cy="40" r="6" fill="black" /></g>;
+      case 'smug': return <path d="M30 42 Q40 40 50 42 M70 40 Q80 35 90 40" stroke="black" strokeWidth="3" fill="none" />;
+      default: return <g><circle cx="40" cy="40" r="4" fill="black" /><circle cx="80" cy="40" r="4" fill="black" /></g>;
+    }
+  };
+
+  const getMouth = () => {
+    if (speak) return <path d="M50 70 Q60 85 70 70" stroke="black" strokeWidth="3" fill="black" className="animate-pulse" />;
+    switch (emotion) {
+      case 'sleeping': return <circle cx="65" cy="70" r="4" fill="pink" />;
+      case 'annoyed': return <path d="M50 75 Q60 65 70 75" stroke="black" strokeWidth="3" fill="none" />;
+      case 'smug': return <path d="M50 70 Q60 72 75 65" stroke="black" strokeWidth="3" fill="none" />;
+      case 'happy': return <path d="M45 70 Q60 85 75 70" stroke="black" strokeWidth="3" fill="none" />;
+      case 'shocked': return <ellipse cx="60" cy="75" rx="8" ry="12" fill="black" />;
+      default: return <path d="M50 70 L70 70" stroke="black" strokeWidth="3" />;
+    }
+  };
+
+  return (
+    <div className={`transition-all duration-500 ${state === 'sleeping' ? 'rotate-90 translate-y-20' : ''} ${speak ? 'scale-105' : ''}`}>
+      <svg width="140" height="140" viewBox="0 0 120 120" className="drop-shadow-2xl">
+        {/* אפקט הילה לגיבורה */}
+        <circle cx="60" cy="60" r="55" fill="rgba(255,255,255,0.1)" />
+        
+        {/* שיער */}
+        <path d="M10 40 Q60 -25 110 40 L110 100 Q60 125 10 100 Z" fill="#ec4899" />
+        {/* פנים */}
+        <rect x="25" y="30" width="70" height="65" rx="20" fill="#fde047" />
+        {/* משקפיים (אם סקפטית) */}
+        {emotion === 'skeptical' && <path d="M25 40 L45 40 M75 40 L95 40" stroke="black" strokeWidth="2" opacity="0.5"/>}
+        
+        {/* עיניים ופה */}
+        {getEyes()}
+        {getMouth()}
+        
+        {/* גוף */}
+        <rect x="35" y="95" width="50" height="40" fill="#3b82f6" rx="10" />
+        {/* כוכב על החולצה */}
+        <path d="M60 105 L62 110 L68 110 L63 114 L65 120 L60 116 L55 120 L57 114 L52 110 L58 110 Z" fill="yellow" />
+      </svg>
+    </div>
+  );
+};
+
+// --- המנוע הראשי ---
+
+export default function Game() {
+  const [currentSceneId, setCurrentSceneId] = useState('intro');
+  const [eventIndex, setEventIndex] = useState(0);
+  const [typing, setTyping] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [shaking, setShaking] = useState(false);
+  const [glitching, setGlitching] = useState(false);
+  const [gameEnded, setGameEnded] = useState(false);
+  const [finalEnding, setFinalEnding] = useState(null);
+
+  // --- לוגיקה דינמית לסצנות מתקדמות ---
+  const getScene = (id) => {
+    // אם הסצנה קיימת ברשימה הקבועה
+    const baseScene = SCENES.find(s => s.id === id);
+    if (baseScene) return baseScene;
+
+    // --- סצנות אמצע משחק (Midgame) ---
+    
+    if (id === 'midgame_forest' || id === 'midgame_forest_op') {
+      const hasLaser = id === 'midgame_forest_op';
+      return {
+        bg: 'bg-green-900',
+        events: [
+          { type: 'narrator', text: 'הגעת ליער האפל. מפלצות אורבות בכל פינה.' },
+          { type: 'monster', text: 'גררר... אני סליים רמה 1. תיראי אותי! אני ירוק ודביק!' },
+          { type: 'heroine', text: hasLaser ? 'וואו, חרב לייזר. זה מפר בערך 3 חוקי זכויות יוצרים של דיסני.' : 'אוי נו, זה ג\'לי. אני יכולה פשוט לאכול אותו?', expression: hasLaser ? 'shocked' : 'smug' },
+          { type: 'choice', options: [
+            hasLaser 
+              ? { text: 'לחתוך את הסליים (ואת העץ מאחוריו)', effect: 'fight', next: 'boss_intro' }
+              : { text: 'לבעוט בסליים בעדינות', effect: 'fight', next: 'boss_intro' },
+            { text: 'לנסות לדבר עם הסליים על רגשות', effect: 'talk', next: 'slime_friends' },
+            { text: 'להגיד "אין לי כוח" ולפתוח תפריט אפשרויות', effect: 'hack', next: 'menu_hacking' }
+          ]}
+        ]
+      };
+    }
+
+    if (id === 'midgame_parking') {
+        return {
+            bg: 'bg-gray-700',
+            events: [
+                { type: 'narrator', text: 'הגעת לתל אביב. השעה 19:00 בערב. הכבישים פקוקים.' },
+                { type: 'heroine', text: 'זה האתגר הכי קשה במשחק עד עכשיו. אני בלחץ אמיתי.', expression: 'shocked' },
+                { type: 'system', text: 'MISSION: מצא חניה לפני שהדייט שלך מתחיל.' },
+                { type: 'choice', options: [
+                    { text: 'לחנות באדום-לבן ולהסתכן', effect: 'danger', next: 'end_parking' },
+                    { text: 'להשתמש בצ\'יט קוד לחניה', effect: 'hack', next: 'end_dev' }
+                ]}
+            ]
+        };
+    }
+
+    if (id === 'slime_friends') {
+        return {
+            bg: 'bg-green-800',
+            events: [
+                { type: 'heroine', text: 'תגיד, אתה נהנה להיות גוש ג\'לי גנרי? אין לך שאיפות?', expression: 'happy' },
+                { type: 'monster', text: 'האמת... תמיד רציתי להיות רואה חשבון.' },
+                { type: 'heroine', text: 'רואה? תקשורת פותרת הכל. בוא נלך לבוס שלך ונתפטר בשמך.', expression: 'happy', next: 'boss_intro' }
+            ]
+        };
+    }
+
+    if (id === 'midgame_glitch') {
+        return {
+            bg: 'bg-purple-900',
+            events: [
+                { type: 'system', text: 'FATAL ERROR: Physics engine broken. Gravity is now 50%.', glitch: true },
+                { type: 'heroine', text: 'אני מרחפת! זה דווקא נחמד. חוסך הליכה.', expression: 'happy' },
+                { type: 'narrator', text: 'זה לא נחמד! זה שובר את האימרסיביות! תפסיקי ליהנות באגים!', next: 'boss_intro' }
+            ]
+        };
+    }
+
+    // --- בוס וסופים ---
+
+    if (id === 'boss_intro') {
+      return {
+        bg: 'bg-red-950',
+        events: [
+          { type: 'narrator', text: 'הגעת למאורה של זלגאדיס! אבל רגע... משהו שונה.' },
+          { type: 'boss', text: 'אהלן. סליחה על הבלגן, המנקה לא הגיעה היום.', name: 'זלגאדיס' },
+          { type: 'heroine', text: 'אתה... לובש חלוק בית? ושותה אספרסו?', expression: 'shocked' },
+          { type: 'boss', text: 'שמעי, נמאס לי לחטוף אנשים. זה המון ניירת. הביטוח לא מכסה נזקי אש.', name: 'זלגאדיס' },
+          { type: 'choice', options: [
+            { text: 'לשכנע אותו לצאת לפנסיה מוקדמת', effect: 'talk', next: 'end_hero' },
+            { text: 'להילחם בו בכל זאת (כי זה משחק מחשב!)', effect: 'fight', next: 'boss_fight_real' },
+            { text: 'להציע לו לפתוח סטארט-אפ ביחד', effect: 'partner', next: 'end_dev' }
+          ]}
+        ]
+      };
+    }
+
+    if (id === 'boss_fight_real') {
+        return {
+            bg: 'bg-black',
+            events: [
+                { type: 'boss', text: 'טוב, אם את מתעקשת... *אנחה*... הנה, אני יורק אש. פיו פיו.', name: 'זלגאדיס' },
+                { type: 'heroine', text: 'זה היה עלוב. אני מרגישה רע בשבילך.', expression: 'annoyed' },
+                { type: 'system', text: 'ניצחת! (מתוך רחמים)', glitch: true, next: 'end_hero' }
+            ]
+        };
+    }
+
+    if (id === 'menu_hacking') {
+        return {
+            bg: 'bg-gray-900',
+            events: [
+                { type: 'system', text: 'ACCESSING CORE FILES...', glitch: true },
+                { type: 'heroine', text: 'הי, מצאתי פה קובץ שנקרא "Ending_Script.js". בוא נשכתב אותו.', expression: 'smug' },
+                { type: 'choice', options: [
+                    { text: 'למחוק את כל המשחק', effect: 'delete', next: 'end_rebel' },
+                    { text: 'לכתוב סוף שבו כולם אוכלים פיצה', effect: 'pizza', next: 'end_dev' }
+                ]}
+            ]
+        };
+    }
+
+    // טיפול בסופים
+    if (id.startsWith('end_')) {
+        return { bg: 'bg-black', events: [] };
+    }
+
+    return SCENES[0];
+  };
+
+  const currentScene = getScene(currentSceneId);
+  const currentEvent = currentScene.events[eventIndex] || {};
+
+  // אפקט הקלדה
+  useEffect(() => {
+    if (!currentEvent.text) return;
+    setIsTyping(true);
+    setTyping('');
+    let i = 0;
+    const speed = 25; // קצת יותר מהיר
+    const timer = setInterval(() => {
+      setTyping(currentEvent.text.substring(0, i + 1));
+      i++;
+      if (i > currentEvent.text.length) {
+        clearInterval(timer);
+        setIsTyping(false);
+      }
+    }, speed);
+    return () => clearInterval(timer);
+  }, [eventIndex, currentSceneId]);
+
+  // מעבר אוטומטי / ידני
+  const handleNext = () => {
+    if (currentEvent.next) {
+      if (currentEvent.next.startsWith('end_')) {
+          handleEnding(currentEvent.next);
+      } else {
+          setCurrentSceneId(currentEvent.next);
+          setEventIndex(0);
+      }
+    } else if (eventIndex < currentScene.events.length - 1) {
+      setEventIndex(prev => prev + 1);
+    }
+  };
+
+  const handleChoice = (option) => {
+    if (option.effect === 'shake' || option.effect === 'fight') {
+      setShaking(true);
+      setTimeout(() => setShaking(false), 500);
+    }
+    if (option.effect === 'hack' || option.effect === 'delete' || option.effect === 'glitch') {
+      setGlitching(true);
+      setTimeout(() => setGlitching(false), 800);
+    }
+
+    if (option.next.startsWith('end_')) {
+        handleEnding(option.next);
+    } else {
+        setCurrentSceneId(option.next);
+        setEventIndex(0);
+    }
+  };
+
+  const handleEnding = (endingId) => {
+      setGameEnded(true);
+      if (endingId === 'end_rebel') setFinalEnding(ENDINGS.rebel);
+      if (endingId === 'end_hero') setFinalEnding(ENDINGS.hero);
+      if (endingId === 'end_dev') setFinalEnding(ENDINGS.dev);
+      if (endingId === 'end_parking') setFinalEnding(ENDINGS.parking);
+  };
+
+  const restartGame = () => {
+      setGameEnded(false);
+      setCurrentSceneId('intro');
+      setEventIndex(0);
+  };
+
+  // תמיכה במקלדת
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (gameEnded) return;
+      if ((e.key === ' ' || e.key === 'Enter') && !isTyping && currentEvent.type !== 'choice') {
+        e.preventDefault();
+        handleNext();
+      }
+      if (['1', '2', '3'].includes(e.key) && !isTyping && currentEvent.type === 'choice') {
+        const index = parseInt(e.key) - 1;
+        if (currentEvent.options && currentEvent.options[index]) {
+          handleChoice(currentEvent.options[index]);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentEvent, isTyping, gameEnded, eventIndex, currentSceneId]);
+
+  // --- UI ---
+
+  if (gameEnded && finalEnding) {
+      return (
+          <div className="w-full h-screen bg-gray-900 text-white flex flex-col items-center justify-center font-sans p-8 text-center rtl" dir="rtl">
+              <h1 className={`text-6xl font-bold mb-4 ${finalEnding.color}`}>{finalEnding.title}</h1>
+              <p className="text-2xl mb-8 max-w-lg leading-relaxed">{finalEnding.desc}</p>
+              <div className="animate-bounce mb-8">
+                {finalEnding.title === "הסוף האנרכיסטי" ? <Skull size={80} className="text-red-500"/> : 
+                 finalEnding.title === "סוף עירוני" ? <Move size={80} className="text-blue-400"/> :
+                 <Character state="standing" emotion="happy" />}
+              </div>
+              <button 
+                onClick={restartGame}
+                className="px-8 py-3 bg-white text-black font-bold rounded-full hover:bg-gray-200 flex items-center gap-2 transform hover:scale-105 transition-all"
+              >
+                  <RefreshCw /> לשחק שוב (אולי יצא משהו אחר?)
+              </button>
+          </div>
+      );
+  }
+
+  return (
+    <div className={`w-full h-screen relative overflow-hidden font-sans select-none text-right ${currentScene.bg} transition-colors duration-1000`} dir="rtl">
+      
+      {/* אפקטים גלובליים */}
+      {glitching && <div className="absolute inset-0 bg-green-500 opacity-20 z-50 pointer-events-none mix-blend-difference animate-pulse"></div>}
+      {shaking && <div className="absolute inset-0 border-8 border-red-500 z-50 pointer-events-none opacity-50"></div>}
+
+      {/* מידע עליון */}
+      <div className="absolute top-4 right-4 z-10 flex gap-4 text-white/50 text-xs md:text-sm font-mono">
+        <div className="bg-black/40 px-3 py-1 rounded border border-white/10">SCENE: {currentSceneId}</div>
+        <div className="bg-black/40 px-3 py-1 rounded border border-white/10">HERO_STATUS: {currentEvent.type === 'heroine' ? 'REFUSING' : 'IDLE'}</div>
+      </div>
+
+      {/* במה מרכזית */}
+      <div className={`relative w-full h-3/4 flex items-center justify-center ${shaking ? 'animate-[shake_0.5s_ease-in-out]' : ''}`}>
+        
+        {/* גיבורה */}
+        {currentEvent.type !== 'monster' && currentEvent.type !== 'boss' && (
+            <div className={`transform transition-transform duration-500 ${eventIndex % 2 === 0 ? 'scale-100' : 'scale-105'}`}>
+              <Character 
+                  state={currentScene.characterState || 'standing'} 
+                  emotion={currentEvent.expression || 'neutral'} 
+                  speak={currentEvent.type === 'heroine' && isTyping}
+              />
+            </div>
+        )}
+
+        {/* מפלצת / בוס */}
+        {(currentEvent.type === 'monster' || currentEvent.type === 'boss') && (
+             <div className="flex flex-col items-center animate-bounce-slow">
+                {currentEvent.type === 'boss' ? (
+                     <div className="relative">
+                        <Skull size={140} className="text-red-500 drop-shadow-[0_0_25px_rgba(255,0,0,0.6)]" />
+                        <div className="absolute -top-10 -right-10 bg-white text-black text-xs px-2 py-1 rounded-full font-bold transform rotate-12">I HATE MONDAYS</div>
+                     </div>
+                ) : (
+                    <Box size={100} className="text-green-400 drop-shadow-lg animate-pulse" />
+                )}
+             </div>
+        )}
+      </div>
+
+      {/* תיבת טקסט וממשק */}
+      <div className="absolute bottom-0 w-full h-1/3 bg-slate-900 border-t-4 border-white/20 p-4 md:p-8 flex flex-col gap-4 shadow-2xl z-20">
+        
+        {/* כותרת דובר */}
+        <div className="flex items-center gap-2">
+            {currentEvent.type === 'heroine' && <span className="bg-pink-600 text-white px-3 py-1 rounded font-bold text-lg shadow-lg">נועה</span>}
+            {currentEvent.type === 'narrator' && <span className="text-blue-300 font-serif italic text-lg flex items-center gap-2"><MessageSquare size={16}/> המספר</span>}
+            {currentEvent.type === 'system' && <span className="bg-green-900 text-green-400 px-3 py-1 rounded font-mono text-sm border border-green-700 flex items-center gap-2"><Terminal size={14}/> CONSOLE_LOG</span>}
+            {currentEvent.type === 'monster' && <span className="bg-green-700 text-white px-3 py-1 rounded font-bold text-lg">סליים</span>}
+            {currentEvent.type === 'boss' && <span className="bg-red-800 text-white px-3 py-1 rounded font-bold text-lg border border-red-500">{currentEvent.name}</span>}
+        </div>
+
+        {/* טקסט ראשי */}
+        <div className={`text-xl md:text-2xl text-white leading-relaxed min-h-[80px] ${currentEvent.glitch ? 'font-mono text-green-400 tracking-wider' : ''}`}>
+            {typing}
+            {!isTyping && currentEvent.type !== 'choice' && (
+                 <span className="inline-block w-3 h-6 bg-white ml-1 animate-pulse align-middle"></span>
+            )}
+        </div>
+
+        {/* אזור בחירה / המשך */}
+        <div className="mt-auto">
+            {currentEvent.type === 'choice' && !isTyping ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {currentEvent.options.map((opt, idx) => (
+                        <button 
+                            key={idx}
+                            onClick={() => handleChoice(opt)}
+                            className="group relative bg-white text-black p-3 pr-10 rounded hover:bg-pink-400 hover:text-white transition-all font-bold text-right border-b-4 border-gray-300 hover:border-pink-600 active:border-0 active:translate-y-1 shadow-lg"
+                        >
+                            <span className="absolute right-3 top-3 font-mono text-gray-400 text-xs group-hover:text-white border border-gray-300 group-hover:border-white px-1 rounded">{idx + 1}</span>
+                            {opt.text}
+                        </button>
+                    ))}
+                </div>
+            ) : (
+                !isTyping && (
+                    <button 
+                        onClick={handleNext}
+                        className="w-full md:w-auto md:px-12 bg-gray-800 hover:bg-gray-700 text-white p-3 rounded flex items-center justify-center gap-2 animate-pulse border border-gray-600 mx-auto"
+                    >
+                        <ArrowRight /> לחץ להמשך <span className="text-xs text-gray-500 font-mono hidden md:inline">[רווח]</span>
+                    </button>
+                )
+            )}
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-10px) rotate(-5deg); }
+          75% { transform: translateX(10px) rotate(5deg); }
+        }
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 3s infinite ease-in-out;
+        }
+      `}</style>
+    </div>
+  );
+}
